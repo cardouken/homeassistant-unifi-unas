@@ -8,7 +8,7 @@ from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -165,8 +165,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: UNASConfigEntry) -> bool
     entry.async_on_unload(service.async_add_listener(deployer.async_check))
     entry.async_create_background_task(hass, service.async_refresh(), f"{DOMAIN} ssh status")
 
-    await _async_publish_interval(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
+
+    @callback
+    def connection_changed(connected: bool) -> None:
+        if connected:
+            entry.async_create_background_task(
+                hass, _async_publish_interval(hass, entry), f"{DOMAIN} monitor interval"
+            )
+
+    # a broker that is down must not fail setup after the platforms were forwarded (#47)
+    entry.async_on_unload(mqtt.async_subscribe_connection_status(hass, connection_changed))
+    if mqtt.is_connected(hass):
+        await _async_publish_interval(hass, entry)
     async_schedule_scan(hass, entry)
 
     return True
@@ -182,13 +193,17 @@ async def _async_entry_updated(hass: HomeAssistant, entry: UNASConfigEntry) -> N
 async def _async_publish_interval(hass: HomeAssistant, entry: UNASConfigEntry) -> None:
     # the NAS daemons pick it up live, nothing to reload or redeploy
     interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
-    await mqtt.async_publish(
-        hass,
-        f"{get_mqtt_topics(entry.entry_id)['control']}/monitor_interval",
-        str(interval),
-        qos=0,
-        retain=True,
-    )
+    try:
+        await mqtt.async_publish(
+            hass,
+            f"{get_mqtt_topics(entry.entry_id)['control']}/monitor_interval",
+            str(interval),
+            qos=0,
+            retain=True,
+        )
+    except HomeAssistantError as err:
+        # published again on the next MQTT connect
+        _LOGGER.warning("Could not publish the monitor interval: %s", err)
 
 
 async def _clear_retained_mqtt_topics(hass: HomeAssistant, entry_id: str) -> None:

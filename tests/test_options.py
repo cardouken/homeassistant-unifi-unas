@@ -1,7 +1,10 @@
 from unittest.mock import patch
 
 from homeassistant import config_entries
+from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from conftest import DOMAIN, ROOT_TOPIC, entry_data, setup_entry
 
@@ -65,3 +68,34 @@ async def test_new_entries_keep_the_interval_in_options(hass, mqtt_mock, ssh):
     assert entry.options == {"scan_interval": 15}
     assert "scan_interval" not in entry.data
     assert entry.minor_version == 2
+
+
+async def connection_state(hass, mqtt_mock, connected):
+    mqtt_mock.connected = connected
+    async_dispatcher_send(hass, mqtt.MQTT_CONNECTION_STATE, connected)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_broker_down_at_startup_publishes_the_interval_on_connect(hass, mqtt_mock, ssh):
+    # issue 47: a failed publish after the platforms were forwarded left them orphaned
+    mqtt_mock.connected = False
+    mqtt_mock.async_publish.side_effect = HomeAssistantError("not connected")
+    entry = await setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert interval_publishes(mqtt_mock) == []
+
+    mqtt_mock.async_publish.side_effect = None
+    await connection_state(hass, mqtt_mock, True)
+    assert interval_publishes(mqtt_mock) == [("5", True)]
+
+    await connection_state(hass, mqtt_mock, False)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await connection_state(hass, mqtt_mock, True)
+    assert interval_publishes(mqtt_mock) == [("5", True)]
+
+
+async def test_failed_interval_publish_does_not_fail_setup(hass, mqtt_mock, ssh, caplog):
+    mqtt_mock.async_publish.side_effect = HomeAssistantError("not connected")
+    entry = await setup_entry(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert "Could not publish the monitor interval" in caplog.text
