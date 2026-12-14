@@ -396,8 +396,8 @@ class FailSafe:
             floor = CPU_FLOOR_STEPS[self.cpu_level - 1][1]
             if pwm is None or pwm < floor:
                 pwm = floor
-            if floor == FULL_PWM and fault is None:
-                fault = "cpu_overheat"
+            if fault is None:
+                fault = "cpu_overheat" if floor == FULL_PWM else "cpu_floor"
 
         if self.overheat:
             return FULL_PWM, "overheat"
@@ -653,7 +653,7 @@ class FanService:
                     )
             if fault:
                 line += f" [{fault}]"
-            (logger.warning if fault else logger.info)(line)
+            (logger.warning if fault and fault != "cpu_floor" else logger.info)(line)
             self.last_log = summary
             self.last_log_at = now
 

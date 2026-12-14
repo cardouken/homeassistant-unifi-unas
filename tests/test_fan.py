@@ -179,6 +179,9 @@ async def test_fan_fault_sensor(hass, fan):
     assert sensor.state == "none"
     assert sensor.attributes["source"] == "drives"
     assert sensor.attributes["cpu_temperature"] == 57
+    fire(hass, "fan/state", fan_state_payload("cpu_floor", "drives", 91))
+    await settle(hass)
+    assert state(hass, "sensor", "fan_fault").state == "cpu_floor"
     fire(hass, "fan/state", fan_state_payload("cpu_overheat", "cpu", 96))
     await settle(hass)
     assert state(hass, "sensor", "fan_fault").state == "cpu_overheat"

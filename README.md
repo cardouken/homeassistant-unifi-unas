@@ -58,7 +58,8 @@ Monitoring and fan control for UniFi UNAS with native Home Assistant integration
 ### Sensors
 
 - **System** - CPU temperature & usage, memory usage, disk I/O and network throughput, fan speed (PWM & percentage),
-  uptime, OS version, fan control fault (none, drive overheat, CPU overheat, no temperature data)
+  uptime, OS version, fan control fault (none, drive overheat, CPU safety floor, CPU overheat, no
+  temperature data)
 - **Drives (HDD)** - Temperature, SMART health status, model, serial, firmware, RPM, power-on hours, bad sectors
 - **Drives (NVMe)** - Temperature, SMART health, percentage used (wear), available spare, media errors, unsafe shutdowns
 - **Storage** - Pool usage, size, available space, status, RAID level
@@ -342,7 +343,8 @@ Lock fans to a fixed speed (0-100%). Use the Fan Speed slider to set the desired
 ### CPU safety floor
 
 In every mode except UNAS Managed the fans never run below 60% at 90°C CPU and 100% at 95°C (each step releases 5°C
-lower), because the UNAS kernel does not throttle the CPU and powers the NAS off at 105°C.
+lower), because the UNAS kernel does not throttle the CPU and powers the NAS off at 105°C. The **Fan Control Fault**
+sensor reports `cpu_floor` while the 60% step is active and `cpu_overheat` at 100%.
 
 ## Troubleshooting
 

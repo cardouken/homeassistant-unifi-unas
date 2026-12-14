@@ -67,7 +67,7 @@ def _sensor(key: str, translation_key: str | None = None, **kwargs: Any) -> Sens
     return SensorEntityDescription(key=key, translation_key=translation_key or key, **kwargs)
 
 
-FAN_FAULTS = ("none", "overheat", "cpu_overheat", "no_temperature_data")
+FAN_FAULTS = ("none", "overheat", "cpu_floor", "cpu_overheat", "no_temperature_data")
 FAN_FAULT = _sensor(
     "fan_fault", device_class=SensorDeviceClass.ENUM, options=list(FAN_FAULTS),
     entity_category=DIAGNOSTIC,

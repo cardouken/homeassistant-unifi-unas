@@ -242,6 +242,7 @@
         "state": {
           "none": "None",
           "overheat": "Drive overheat",
+          "cpu_floor": "CPU safety floor",
           "cpu_overheat": "CPU overheat",
           "no_temperature_data": "No temperature data"
         }

@@ -234,20 +234,20 @@ def test_cpu_floor_has_hysteresis():
         return failsafe.apply(1000, "auto", [40], "write", 100, 100, cpu)
 
     assert at(89) == (100, None)
-    assert at(90) == (153, None)
-    assert at(94) == (153, None)
+    assert at(90) == (153, "cpu_floor")
+    assert at(94) == (153, "cpu_floor")
     assert at(95) == (255, "cpu_overheat")
     assert at(91) == (255, "cpu_overheat")
-    assert at(89) == (153, None)
-    assert at(85) == (153, None)
+    assert at(89) == (153, "cpu_floor")
+    assert at(85) == (153, "cpu_floor")
     assert at(84) == (100, None)
 
 
 def test_cpu_floor_applies_to_set_speed_and_no_data():
     failsafe = fc.FailSafe(started=1000)
-    assert failsafe.apply(1000, "50", [40], "write", 50, 50, 91) == (153, None)
+    assert failsafe.apply(1000, "50", [40], "write", 50, 50, 91) == (153, "cpu_floor")
     failsafe = fc.FailSafe(started=1000)
-    assert failsafe.apply(1005, "auto", [], "no_data", None, 60, 91) == (153, None)
+    assert failsafe.apply(1005, "auto", [], "no_data", None, 60, 91) == (153, "cpu_floor")
     assert failsafe.apply(1100, "auto", [], "no_data", None, 60, 91) == (
         255, "no_temperature_data"
     )
